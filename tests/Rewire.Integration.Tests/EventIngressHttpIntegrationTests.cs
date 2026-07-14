@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -99,16 +98,8 @@ public sealed class EventIngressHttpIntegrationTests : IClassFixture<EventIngres
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.ConfigureAppConfiguration(
-                (_, configuration) =>
-                {
-                    configuration.AddInMemoryCollection(
-                        new Dictionary<string, string?>
-                        {
-                            ["Firestore:ProjectId"] = "demo-csharp-rewire",
-                            ["Ingress:ApiKey"] = ApiKey
-                        });
-                });
+            builder.UseSetting("Firestore:ProjectId", "demo-csharp-rewire");
+            builder.UseSetting("Ingress:ApiKey", ApiKey);
 
             builder.ConfigureTestServices(
                 services =>
