@@ -6,7 +6,7 @@ namespace Rewire.Domain.Tests;
 public sealed class RewireEventTests
 {
     [Fact]
-    public void Create_builds_deterministic_identity_and_shard()
+    public void CreateBuildsDeterministicIdentityAndShard()
     {
         var rewireEvent = RewireEvent.Create(
             "trinitycore.rewire.state.v1",
@@ -21,7 +21,7 @@ public sealed class RewireEventTests
     }
 
     [Fact]
-    public void Create_rejects_zero_shards()
+    public void CreateRejectsZeroShards()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             RewireEvent.Create("schema", "node-a", "player.save", 42, 1, 0));
