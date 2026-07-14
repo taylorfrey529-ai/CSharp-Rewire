@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/TestResults/
+.git/
+.github/
+native/
+tests/
+*.db
+*.db-shm
+*.db-wal
