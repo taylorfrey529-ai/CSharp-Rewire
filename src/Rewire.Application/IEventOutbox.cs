@@ -35,10 +35,4 @@ public interface IEventOutbox
 
     ValueTask<OutboxStatusSnapshot> GetStatusAsync(
         CancellationToken cancellationToken = default);
-
-    ValueTask<OutboxPruneResult> PruneTerminalAsync(
-        DateTimeOffset deliveredBefore,
-        DateTimeOffset deadLetterBefore,
-        int maxRowsPerState,
-        CancellationToken cancellationToken = default);
 }
