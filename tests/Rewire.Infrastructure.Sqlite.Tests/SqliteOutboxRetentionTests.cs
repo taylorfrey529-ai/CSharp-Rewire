@@ -93,7 +93,8 @@ public sealed class SqliteOutboxRetentionTests
         {
             DataSource = databasePath,
             Mode = SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Shared
+            Cache = SqliteCacheMode.Shared,
+            Pooling = false
         }.ToString();
 
     private static void DeleteDatabase(string databasePath)
