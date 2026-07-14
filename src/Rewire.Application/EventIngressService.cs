@@ -28,10 +28,14 @@ public sealed class EventIngressService
             throw new ArgumentOutOfRangeException(nameof(request), "TimestampMs must be greater than zero.");
         }
 
+        var schema = request.Schema ?? string.Empty;
+        var eventName = request.EventName ?? string.Empty;
+        EventContractCatalog.Validate(schema, eventName);
+
         var rewireEvent = RewireEvent.Create(
-            request.Schema ?? string.Empty,
+            schema,
             request.NodeId ?? string.Empty,
-            request.EventName ?? string.Empty,
+            eventName,
             request.PlayerGuid,
             request.TimestampMs,
             request.ShardCount);
