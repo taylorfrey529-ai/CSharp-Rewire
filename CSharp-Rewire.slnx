@@ -2,9 +2,11 @@
   <Folder Name="/src/">
     <Project Path="src/Rewire.Domain/Rewire.Domain.csproj" />
     <Project Path="src/Rewire.Application/Rewire.Application.csproj" />
+    <Project Path="src/Rewire.Infrastructure.Sqlite/Rewire.Infrastructure.Sqlite.csproj" />
     <Project Path="src/Rewire.Worker/Rewire.Worker.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Rewire.Domain.Tests/Rewire.Domain.Tests.csproj" />
+    <Project Path="tests/Rewire.Infrastructure.Sqlite.Tests/Rewire.Infrastructure.Sqlite.Tests.csproj" />
   </Folder>
 </Solution>
