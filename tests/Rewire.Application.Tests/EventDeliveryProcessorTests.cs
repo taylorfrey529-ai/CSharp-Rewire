@@ -182,5 +182,9 @@ public sealed class EventDeliveryProcessorTests
             FailureReason = failureReason;
             return ValueTask.CompletedTask;
         }
+
+        public ValueTask<OutboxStatusSnapshot> GetStatusAsync(
+            CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult(new OutboxStatusSnapshot(0, 0, 0, 0, null));
     }
 }
