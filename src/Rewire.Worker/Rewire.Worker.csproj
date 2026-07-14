@@ -5,5 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="../Rewire.Application/Rewire.Application.csproj" />
     <ProjectReference Include="../Rewire.Domain/Rewire.Domain.csproj" />
+    <ProjectReference Include="../Rewire.Infrastructure.Firestore/Rewire.Infrastructure.Firestore.csproj" />
+    <ProjectReference Include="../Rewire.Infrastructure.Sqlite/Rewire.Infrastructure.Sqlite.csproj" />
   </ItemGroup>
 </Project>
