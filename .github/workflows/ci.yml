@@ -34,6 +34,12 @@ jobs:
           name: linux-unit-test-results
           path: '**/TestResults/*.trx'
           if-no-files-found: ignore
+      - name: Configure native bridge
+        run: cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
+      - name: Build native bridge
+        run: cmake --build native/build --config Release
+      - name: Test native bridge
+        run: ctest --test-dir native/build -C Release --output-on-failure
       - name: Firestore emulator integration test
         run: >-
           npx --yes firebase-tools@13.35.1 emulators:exec
@@ -61,3 +67,9 @@ jobs:
           name: windows-unit-test-results
           path: '**/TestResults/*.trx'
           if-no-files-found: ignore
+      - name: Configure native bridge
+        run: cmake -S native -B native/build
+      - name: Build native bridge
+        run: cmake --build native/build --config Release
+      - name: Test native bridge
+        run: ctest --test-dir native/build -C Release --output-on-failure
