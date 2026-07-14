@@ -1,4 +1,5 @@
 using Rewire.Domain;
+using Xunit;
 
 namespace Rewire.Domain.Tests;
 
