@@ -32,7 +32,8 @@ var workerOptions = new WorkerOptions
 {
     SqliteConnectionString = configuration["Worker:SqliteConnectionString"] ?? "Data Source=rewire.db",
     LeaseOwner = configuration["Worker:LeaseOwner"] ?? $"{Environment.MachineName}-{Environment.ProcessId}",
-    PollInterval = ParseDuration(configuration["Worker:PollInterval"], TimeSpan.FromSeconds(1), "Worker:PollInterval")
+    PollInterval = ParseDuration(configuration["Worker:PollInterval"], TimeSpan.FromSeconds(1), "Worker:PollInterval"),
+    StatusInterval = ParseDuration(configuration["Worker:StatusInterval"], TimeSpan.FromMinutes(1), "Worker:StatusInterval")
 };
 workerOptions.Validate();
 
@@ -56,6 +57,7 @@ builder.Services.AddSingleton(
         deliveryOptions,
         workerOptions.LeaseOwner));
 builder.Services.AddHostedService<DeliveryWorker>();
+builder.Services.AddHostedService<OutboxStatusReporter>();
 
 using var host = builder.Build();
 await host.RunAsync();
