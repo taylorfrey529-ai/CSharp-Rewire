@@ -182,21 +182,21 @@ public sealed class SqliteEventOutbox : IEventOutbox
         string eventId,
         string leaseOwner,
         DateTimeOffset nextAttemptAt,
-        string error,
+        string failureReason,
         CancellationToken cancellationToken = default) =>
         TransitionAsync(
             eventId,
             leaseOwner,
             PendingState,
             nextAttemptAt,
-            error,
+            failureReason,
             null,
             cancellationToken);
 
     public ValueTask MoveToDeadLetterAsync(
         string eventId,
         string leaseOwner,
-        string error,
+        string failureReason,
         DateTimeOffset movedAt,
         CancellationToken cancellationToken = default) =>
         TransitionAsync(
@@ -204,7 +204,7 @@ public sealed class SqliteEventOutbox : IEventOutbox
             leaseOwner,
             DeadLetterState,
             movedAt,
-            error,
+            failureReason,
             null,
             cancellationToken);
 
