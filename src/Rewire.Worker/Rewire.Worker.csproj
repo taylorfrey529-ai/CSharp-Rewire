@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <ItemGroup>
+    <ProjectReference Include="../Rewire.Application/Rewire.Application.csproj" />
+    <ProjectReference Include="../Rewire.Domain/Rewire.Domain.csproj" />
+  </ItemGroup>
+</Project>
