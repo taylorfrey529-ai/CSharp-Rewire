@@ -233,7 +233,7 @@ public sealed class SqliteEventOutbox : IEventOutbox
             throw new InvalidOperationException("The outbox status query returned no row.");
         }
 
-        var oldestOutstandingAt = reader.IsDBNull(4)
+        DateTimeOffset? oldestOutstandingAt = reader.IsDBNull(4)
             ? null
             : Parse(reader.GetString(4));
 
