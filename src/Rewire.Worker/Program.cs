@@ -1,13 +1,14 @@
 using Google.Api.Gax;
 using Google.Cloud.Firestore;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Rewire.Application;
 using Rewire.Infrastructure.Firestore;
 using Rewire.Infrastructure.Sqlite;
 using Rewire.Worker;
 
-var builder = Host.CreateApplicationBuilder(args);
+var builder = WebApplication.CreateBuilder(args);
 
 var configuration = builder.Configuration;
 var firestoreOptions = new FirestoreOptions
@@ -41,9 +42,12 @@ var workerOptions = new WorkerOptions
 };
 workerOptions.Validate();
 
+var ingressApiKey = Require(configuration["Ingress:ApiKey"], "Ingress:ApiKey");
+
 builder.Services.AddSingleton(firestoreOptions);
 builder.Services.AddSingleton(deliveryOptions);
 builder.Services.AddSingleton(workerOptions);
+builder.Services.AddSingleton(new ApiKeyAuthenticator(ingressApiKey));
 builder.Services.AddSingleton(
     _ => new FirestoreDbBuilder
     {
@@ -56,6 +60,7 @@ builder.Services.AddSingleton<IEventOutbox>(
 builder.Services.AddSingleton<IOutboxRetention>(
     _ => new SqliteOutboxRetention(workerOptions.SqliteConnectionString));
 builder.Services.AddSingleton<IEventDeliveryTransport, FirestoreEventDeliveryTransport>();
+builder.Services.AddSingleton<EventIngressService>();
 builder.Services.AddSingleton(
     serviceProvider => new EventDeliveryProcessor(
         serviceProvider.GetRequiredService<IEventOutbox>(),
@@ -66,8 +71,43 @@ builder.Services.AddHostedService<DeliveryWorker>();
 builder.Services.AddHostedService<OutboxStatusReporter>();
 builder.Services.AddHostedService<OutboxRetentionWorker>();
 
-using var host = builder.Build();
-await host.RunAsync();
+var app = builder.Build();
+
+app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
+app.MapGet(
+    "/health/ready",
+    async (IEventOutbox outbox, CancellationToken cancellationToken) =>
+    {
+        await outbox.GetStatusAsync(cancellationToken);
+        return Results.Ok(new { status = "ready" });
+    });
+app.MapPost(
+    "/v1/events",
+    async (
+        HttpRequest httpRequest,
+        EventIngressRequest request,
+        ApiKeyAuthenticator authenticator,
+        EventIngressService ingressService,
+        CancellationToken cancellationToken) =>
+    {
+        var suppliedApiKey = httpRequest.Headers["X-Rewire-Api-Key"].ToString();
+        if (!authenticator.IsAuthorized(suppliedApiKey))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            var result = await ingressService.IngestAsync(request, cancellationToken);
+            return Results.Accepted(value: result);
+        }
+        catch (ArgumentException exception)
+        {
+            return Results.BadRequest(new { error = exception.Message });
+        }
+    });
+
+await app.RunAsync();
 
 static string Require(string? value, string key) =>
     string.IsNullOrWhiteSpace(value)
