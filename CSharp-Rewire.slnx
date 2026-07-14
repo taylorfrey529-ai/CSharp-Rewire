@@ -11,5 +11,6 @@
     <Project Path="tests/Rewire.Application.Tests/Rewire.Application.Tests.csproj" />
     <Project Path="tests/Rewire.Infrastructure.Firestore.Tests/Rewire.Infrastructure.Firestore.Tests.csproj" />
     <Project Path="tests/Rewire.Infrastructure.Sqlite.Tests/Rewire.Infrastructure.Sqlite.Tests.csproj" />
+    <Project Path="tests/Rewire.Integration.Tests/Rewire.Integration.Tests.csproj" />
   </Folder>
 </Solution>

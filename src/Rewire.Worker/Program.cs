@@ -1,3 +1,4 @@
+using Google.Api.Gax;
 using Google.Cloud.Firestore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -42,7 +43,8 @@ builder.Services.AddSingleton(
     _ => new FirestoreDbBuilder
     {
         ProjectId = firestoreOptions.ProjectId,
-        DatabaseId = firestoreOptions.DatabaseId
+        DatabaseId = firestoreOptions.DatabaseId,
+        EmulatorDetection = EmulatorDetection.EmulatorOrProduction
     }.Build());
 builder.Services.AddSingleton<IEventOutbox>(
     _ => new SqliteEventOutbox(workerOptions.SqliteConnectionString));
