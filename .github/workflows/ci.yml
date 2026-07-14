@@ -40,6 +40,8 @@ jobs:
         run: cmake --build native/build --config Release
       - name: Test native bridge
         run: ctest --test-dir native/build -C Release --output-on-failure
+      - name: Build service container
+        run: docker build --tag csharp-rewire:ci .
       - name: Firestore emulator integration test
         run: >-
           npx --yes firebase-tools@13.35.1 emulators:exec
