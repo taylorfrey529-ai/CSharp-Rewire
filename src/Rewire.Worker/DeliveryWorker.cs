@@ -6,6 +6,12 @@ namespace Rewire.Worker;
 
 public sealed class DeliveryWorker : BackgroundService
 {
+    private static readonly Action<ILogger, Exception?> LogIterationFailure =
+        LoggerMessage.Define(
+            LogLevel.Error,
+            new EventId(1, nameof(DeliveryWorker)),
+            "The delivery worker iteration failed.");
+
     private readonly EventDeliveryProcessor _processor;
     private readonly WorkerOptions _options;
     private readonly ILogger<DeliveryWorker> _logger;
@@ -43,7 +49,7 @@ public sealed class DeliveryWorker : BackgroundService
             }
             catch (Exception exception)
             {
-                _logger.LogError(exception, "The delivery worker iteration failed.");
+                LogIterationFailure(_logger, exception);
                 await Task.Delay(_options.PollInterval, stoppingToken);
             }
         }
