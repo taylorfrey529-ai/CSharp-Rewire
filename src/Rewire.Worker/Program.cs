@@ -47,6 +47,7 @@ var ingressApiKey = Require(configuration["Ingress:ApiKey"], "Ingress:ApiKey");
 builder.Services.AddSingleton(firestoreOptions);
 builder.Services.AddSingleton(deliveryOptions);
 builder.Services.AddSingleton(workerOptions);
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(new ApiKeyAuthenticator(ingressApiKey));
 builder.Services.AddSingleton(
     _ => new FirestoreDbBuilder
