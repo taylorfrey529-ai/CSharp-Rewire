@@ -23,13 +23,13 @@ public interface IEventOutbox
         string eventId,
         string leaseOwner,
         DateTimeOffset nextAttemptAt,
-        string error,
+        string failureReason,
         CancellationToken cancellationToken = default);
 
     ValueTask MoveToDeadLetterAsync(
         string eventId,
         string leaseOwner,
-        string error,
+        string failureReason,
         DateTimeOffset movedAt,
         CancellationToken cancellationToken = default);
 }
