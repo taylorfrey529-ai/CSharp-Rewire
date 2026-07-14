@@ -5,4 +5,31 @@ namespace Rewire.Application;
 public interface IEventOutbox
 {
     ValueTask EnqueueAsync(RewireEvent rewireEvent, CancellationToken cancellationToken = default);
+
+    ValueTask<IReadOnlyList<OutboxMessage>> LeaseAsync(
+        int maxCount,
+        string leaseOwner,
+        TimeSpan leaseDuration,
+        DateTimeOffset now,
+        CancellationToken cancellationToken = default);
+
+    ValueTask MarkDeliveredAsync(
+        string eventId,
+        string leaseOwner,
+        DateTimeOffset deliveredAt,
+        CancellationToken cancellationToken = default);
+
+    ValueTask ScheduleRetryAsync(
+        string eventId,
+        string leaseOwner,
+        DateTimeOffset nextAttemptAt,
+        string error,
+        CancellationToken cancellationToken = default);
+
+    ValueTask MoveToDeadLetterAsync(
+        string eventId,
+        string leaseOwner,
+        string error,
+        DateTimeOffset movedAt,
+        CancellationToken cancellationToken = default);
 }
