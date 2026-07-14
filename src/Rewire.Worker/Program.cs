@@ -81,6 +81,37 @@ app.MapGet(
         await outbox.GetStatusAsync(cancellationToken);
         return Results.Ok(new { status = "ready" });
     });
+app.MapGet(
+    "/v1/operations/outbox",
+    async (
+        HttpRequest httpRequest,
+        ApiKeyAuthenticator authenticator,
+        IEventOutbox outbox,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken) =>
+    {
+        if (!IsAuthorized(httpRequest, authenticator))
+        {
+            return Results.Unauthorized();
+        }
+
+        var status = await outbox.GetStatusAsync(cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        var oldestOutstandingAgeSeconds = status.OldestOutstandingAt is null
+            ? (long?)null
+            : Math.Max(0, (long)(now - status.OldestOutstandingAt.Value).TotalSeconds);
+
+        return Results.Ok(new
+        {
+            observedAt = now,
+            status.PendingCount,
+            status.LeasedCount,
+            status.DeliveredCount,
+            status.DeadLetterCount,
+            status.OldestOutstandingAt,
+            oldestOutstandingAgeSeconds
+        });
+    });
 app.MapPost(
     "/v1/events",
     async (
@@ -90,8 +121,7 @@ app.MapPost(
         EventIngressService ingressService,
         CancellationToken cancellationToken) =>
     {
-        var suppliedApiKey = httpRequest.Headers["X-Rewire-Api-Key"].ToString();
-        if (!authenticator.IsAuthorized(suppliedApiKey))
+        if (!IsAuthorized(httpRequest, authenticator))
         {
             return Results.Unauthorized();
         }
@@ -108,6 +138,9 @@ app.MapPost(
     });
 
 await app.RunAsync();
+
+static bool IsAuthorized(HttpRequest request, ApiKeyAuthenticator authenticator) =>
+    authenticator.IsAuthorized(request.Headers["X-Rewire-Api-Key"].ToString());
 
 static string Require(string? value, string key) =>
     string.IsNullOrWhiteSpace(value)
