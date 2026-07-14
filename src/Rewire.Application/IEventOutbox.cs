@@ -32,4 +32,7 @@ public interface IEventOutbox
         string failureReason,
         DateTimeOffset movedAt,
         CancellationToken cancellationToken = default);
+
+    ValueTask<OutboxStatusSnapshot> GetStatusAsync(
+        CancellationToken cancellationToken = default);
 }
