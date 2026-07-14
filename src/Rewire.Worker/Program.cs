@@ -127,3 +127,5 @@ static TimeSpan ParseDuration(string? value, TimeSpan fallback, string key) =>
         : TimeSpan.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
             ? parsed
             : throw new InvalidOperationException($"Configuration value '{key}' must be a TimeSpan.");
+
+public partial class Program;
