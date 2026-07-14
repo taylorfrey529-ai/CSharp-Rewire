@@ -27,6 +27,13 @@ jobs:
         run: dotnet build CSharp-Rewire.slnx --configuration Release --no-restore
       - name: Unit tests
         run: dotnet test CSharp-Rewire.slnx --configuration Release --no-build --filter "Category!=FirestoreEmulator" --logger "trx;LogFileName=test-results.trx"
+      - name: Upload unit test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-unit-test-results
+          path: '**/TestResults/*.trx'
+          if-no-files-found: ignore
       - name: Firestore emulator integration test
         run: >-
           npx --yes firebase-tools@13.35.1 emulators:exec
@@ -47,3 +54,10 @@ jobs:
         run: dotnet build CSharp-Rewire.slnx --configuration Release --no-restore
       - name: Unit tests
         run: dotnet test CSharp-Rewire.slnx --configuration Release --no-build --filter "Category!=FirestoreEmulator" --logger "trx;LogFileName=test-results.trx"
+      - name: Upload unit test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-unit-test-results
+          path: '**/TestResults/*.trx'
+          if-no-files-found: ignore
