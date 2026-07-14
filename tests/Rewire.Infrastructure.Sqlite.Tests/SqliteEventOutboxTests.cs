@@ -128,24 +128,25 @@ public sealed class SqliteEventOutboxTests
         try
         {
             var outbox = new SqliteEventOutbox(CreateConnectionString(databasePath));
-            var pending = CreateEvent(10, 10);
             var delivered = CreateEvent(20, 20);
             var deadLetter = CreateEvent(30, 30);
+            var pending = CreateEvent(10, 10);
 
-            await outbox.EnqueueAsync(pending);
-            await Task.Delay(5);
             await outbox.EnqueueAsync(delivered);
             await Task.Delay(5);
             await outbox.EnqueueAsync(deadLetter);
+            await Task.Delay(5);
+            await outbox.EnqueueAsync(pending);
 
             var now = DateTimeOffset.UtcNow.AddSeconds(1);
-            await outbox.LeaseAsync(1, "worker-delivered", TimeSpan.FromMinutes(1), now);
+            var deliveredLease = await outbox.LeaseAsync(1, "worker-delivered", TimeSpan.FromMinutes(1), now);
+            Assert.Equal(delivered.EventId, Assert.Single(deliveredLease).EventId);
             await outbox.MarkDeliveredAsync(delivered.EventId, "worker-delivered", now.AddSeconds(1));
 
-            var leasedDeadLetter = await outbox.LeaseAsync(2, "worker-dead", TimeSpan.FromMinutes(1), now.AddSeconds(2));
-            var deadLetterMessage = Assert.Single(leasedDeadLetter, item => item.EventId == deadLetter.EventId);
+            var deadLetterLease = await outbox.LeaseAsync(1, "worker-dead", TimeSpan.FromMinutes(1), now.AddSeconds(2));
+            Assert.Equal(deadLetter.EventId, Assert.Single(deadLetterLease).EventId);
             await outbox.MoveToDeadLetterAsync(
-                deadLetterMessage.EventId,
+                deadLetter.EventId,
                 "worker-dead",
                 "invalid payload",
                 now.AddSeconds(3));
