@@ -7,6 +7,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Rewire.Domain.Tests/Rewire.Domain.Tests.csproj" />
+    <Project Path="tests/Rewire.Application.Tests/Rewire.Application.Tests.csproj" />
     <Project Path="tests/Rewire.Infrastructure.Sqlite.Tests/Rewire.Infrastructure.Sqlite.Tests.csproj" />
   </Folder>
 </Solution>
