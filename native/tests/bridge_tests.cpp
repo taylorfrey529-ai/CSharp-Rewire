@@ -9,17 +9,16 @@ namespace
 template <typename Callback>
 void ExpectInvalidArgument(Callback&& callback)
 {
-    bool threw = false;
     try
     {
         callback();
     }
     catch (const std::invalid_argument&)
     {
-        threw = true;
+        return;
     }
 
-    assert(threw);
+    throw std::runtime_error("Expected std::invalid_argument.");
 }
 }
 
