@@ -8,6 +8,8 @@ public sealed class WorkerOptions
 
     public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(1);
 
+    public TimeSpan StatusInterval { get; init; } = TimeSpan.FromMinutes(1);
+
     public void Validate()
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(SqliteConnectionString);
@@ -16,6 +18,11 @@ public sealed class WorkerOptions
         if (PollInterval <= TimeSpan.Zero)
         {
             throw new ArgumentOutOfRangeException(nameof(PollInterval));
+        }
+
+        if (StatusInterval <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(StatusInterval));
         }
     }
 }
