@@ -120,6 +120,51 @@ public sealed class SqliteEventOutboxTests
         }
     }
 
+    [Fact]
+    public async Task StatusSnapshotReportsStateCountsAndOldestOutstandingItem()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"rewire-{Guid.NewGuid():N}.db");
+
+        try
+        {
+            var outbox = new SqliteEventOutbox(CreateConnectionString(databasePath));
+            var delivered = CreateEvent(20, 20);
+            var deadLetter = CreateEvent(30, 30);
+            var pending = CreateEvent(10, 10);
+
+            await outbox.EnqueueAsync(delivered);
+            await Task.Delay(5);
+            await outbox.EnqueueAsync(deadLetter);
+            await Task.Delay(5);
+            await outbox.EnqueueAsync(pending);
+
+            var now = DateTimeOffset.UtcNow.AddSeconds(1);
+            var deliveredLease = await outbox.LeaseAsync(1, "worker-delivered", TimeSpan.FromMinutes(1), now);
+            Assert.Equal(delivered.EventId, Assert.Single(deliveredLease).EventId);
+            await outbox.MarkDeliveredAsync(delivered.EventId, "worker-delivered", now.AddSeconds(1));
+
+            var deadLetterLease = await outbox.LeaseAsync(1, "worker-dead", TimeSpan.FromMinutes(1), now.AddSeconds(2));
+            Assert.Equal(deadLetter.EventId, Assert.Single(deadLetterLease).EventId);
+            await outbox.MoveToDeadLetterAsync(
+                deadLetter.EventId,
+                "worker-dead",
+                "invalid payload",
+                now.AddSeconds(3));
+
+            var snapshot = await outbox.GetStatusAsync();
+
+            Assert.Equal(1, snapshot.PendingCount);
+            Assert.Equal(0, snapshot.LeasedCount);
+            Assert.Equal(1, snapshot.DeliveredCount);
+            Assert.Equal(1, snapshot.DeadLetterCount);
+            Assert.NotNull(snapshot.OldestOutstandingAt);
+        }
+        finally
+        {
+            DeleteDatabase(databasePath);
+        }
+    }
+
     private static RewireEvent CreateEvent(ulong playerGuid, ulong timestampMs) =>
         RewireEvent.Create(
             "trinitycore.rewire.state.v1",

@@ -208,6 +208,43 @@ public sealed class SqliteEventOutbox : IEventOutbox
             null,
             cancellationToken);
 
+    public async ValueTask<OutboxStatusSnapshot> GetStatusAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT
+                COUNT(CASE WHEN state = $pending THEN 1 END),
+                COUNT(CASE WHEN state = $leased THEN 1 END),
+                COUNT(CASE WHEN state = $delivered THEN 1 END),
+                COUNT(CASE WHEN state = $deadLetter THEN 1 END),
+                MIN(CASE WHEN state IN ($pending, $leased) THEN created_at_utc END)
+            FROM rewire_outbox;
+            """;
+        command.Parameters.AddWithValue("$pending", PendingState);
+        command.Parameters.AddWithValue("$leased", LeasedState);
+        command.Parameters.AddWithValue("$delivered", DeliveredState);
+        command.Parameters.AddWithValue("$deadLetter", DeadLetterState);
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+        {
+            throw new InvalidOperationException("The outbox status query returned no row.");
+        }
+
+        DateTimeOffset? oldestOutstandingAt = reader.IsDBNull(4)
+            ? null
+            : Parse(reader.GetString(4));
+
+        return new OutboxStatusSnapshot(
+            reader.GetInt64(0),
+            reader.GetInt64(1),
+            reader.GetInt64(2),
+            reader.GetInt64(3),
+            oldestOutstandingAt);
+    }
+
     private async ValueTask TransitionAsync(
         string eventId,
         string leaseOwner,
