@@ -33,7 +33,11 @@ var workerOptions = new WorkerOptions
     SqliteConnectionString = configuration["Worker:SqliteConnectionString"] ?? "Data Source=rewire.db",
     LeaseOwner = configuration["Worker:LeaseOwner"] ?? $"{Environment.MachineName}-{Environment.ProcessId}",
     PollInterval = ParseDuration(configuration["Worker:PollInterval"], TimeSpan.FromSeconds(1), "Worker:PollInterval"),
-    StatusInterval = ParseDuration(configuration["Worker:StatusInterval"], TimeSpan.FromMinutes(1), "Worker:StatusInterval")
+    StatusInterval = ParseDuration(configuration["Worker:StatusInterval"], TimeSpan.FromMinutes(1), "Worker:StatusInterval"),
+    RetentionInterval = ParseDuration(configuration["Worker:RetentionInterval"], TimeSpan.FromHours(1), "Worker:RetentionInterval"),
+    DeliveredRetention = ParseDuration(configuration["Worker:DeliveredRetention"], TimeSpan.FromDays(7), "Worker:DeliveredRetention"),
+    DeadLetterRetention = ParseDuration(configuration["Worker:DeadLetterRetention"], TimeSpan.FromDays(30), "Worker:DeadLetterRetention"),
+    RetentionBatchSize = ParseInt(configuration["Worker:RetentionBatchSize"], 1000, "Worker:RetentionBatchSize")
 };
 workerOptions.Validate();
 
@@ -49,6 +53,8 @@ builder.Services.AddSingleton(
     }.Build());
 builder.Services.AddSingleton<IEventOutbox>(
     _ => new SqliteEventOutbox(workerOptions.SqliteConnectionString));
+builder.Services.AddSingleton<IOutboxRetention>(
+    _ => new SqliteOutboxRetention(workerOptions.SqliteConnectionString));
 builder.Services.AddSingleton<IEventDeliveryTransport, FirestoreEventDeliveryTransport>();
 builder.Services.AddSingleton(
     serviceProvider => new EventDeliveryProcessor(
@@ -58,6 +64,7 @@ builder.Services.AddSingleton(
         workerOptions.LeaseOwner));
 builder.Services.AddHostedService<DeliveryWorker>();
 builder.Services.AddHostedService<OutboxStatusReporter>();
+builder.Services.AddHostedService<OutboxRetentionWorker>();
 
 using var host = builder.Build();
 await host.RunAsync();
