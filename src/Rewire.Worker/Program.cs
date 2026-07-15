@@ -63,6 +63,8 @@ builder.Services.AddSingleton<IOutboxRetention>(
     _ => new SqliteOutboxRetention(workerOptions.SqliteConnectionString));
 builder.Services.AddSingleton<IOutboxReplay>(
     _ => new SqliteOutboxReplay(workerOptions.SqliteConnectionString));
+builder.Services.AddSingleton<IOutboxRecordQuery>(
+    _ => new SqliteOutboxRecordQuery(workerOptions.SqliteConnectionString));
 builder.Services.AddSingleton<IEventDeliveryTransport, FirestoreEventDeliveryTransport>();
 builder.Services.AddSingleton<EventIngressService>();
 builder.Services.AddSingleton(
@@ -116,6 +118,51 @@ app.MapGet(
             status.DeadLetterCount,
             status.OldestOutstandingAt,
             oldestOutstandingAgeSeconds
+        });
+    });
+app.MapGet(
+    "/v1/operations/outbox/records",
+    async (
+        HttpRequest httpRequest,
+        string? state,
+        int? maxCount,
+        ApiKeyAuthenticator authenticator,
+        IEventOutbox outbox,
+        IOutboxRecordQuery recordQuery,
+        CancellationToken cancellationToken) =>
+    {
+        if (!IsAuthorized(httpRequest, authenticator))
+        {
+            return Results.Unauthorized();
+        }
+
+        var requestedCount = maxCount ?? 50;
+        if (requestedCount is < 1 or > 100)
+        {
+            return Results.BadRequest(new { error = "maxCount must be between 1 and 100." });
+        }
+
+        if (!TryParseOutboxRecordState(state, out var parsedState))
+        {
+            return Results.BadRequest(new { error = "state must be pending, leased, delivered, or dead-letter." });
+        }
+
+        await outbox.GetStatusAsync(cancellationToken);
+        var records = await recordQuery.QueryAsync(parsedState, requestedCount, cancellationToken);
+        return Results.Ok(new
+        {
+            count = records.Count,
+            records = records.Select(record => new
+            {
+                record.RecordId,
+                state = FormatOutboxRecordState(record.State),
+                record.AttemptCount,
+                record.AvailableAt,
+                record.LeaseExpiresAt,
+                record.DeliveredAt,
+                record.CreatedAt,
+                record.UpdatedAt
+            })
         });
     });
 app.MapPost(
@@ -205,6 +252,30 @@ await app.RunAsync();
 
 static bool IsAuthorized(HttpRequest request, ApiKeyAuthenticator authenticator) =>
     authenticator.IsAuthorized(request.Headers["X-Rewire-Api-Key"].ToString());
+
+static bool TryParseOutboxRecordState(string? value, out OutboxRecordState? state)
+{
+    state = value?.Trim().ToLowerInvariant() switch
+    {
+        null or "" => null,
+        "pending" => OutboxRecordState.Pending,
+        "leased" => OutboxRecordState.Leased,
+        "delivered" => OutboxRecordState.Delivered,
+        "dead-letter" => OutboxRecordState.DeadLetter,
+        _ => (OutboxRecordState?)null
+    };
+
+    return string.IsNullOrWhiteSpace(value) || state is not null;
+}
+
+static string FormatOutboxRecordState(OutboxRecordState state) => state switch
+{
+    OutboxRecordState.Pending => "pending",
+    OutboxRecordState.Leased => "leased",
+    OutboxRecordState.Delivered => "delivered",
+    OutboxRecordState.DeadLetter => "dead-letter",
+    _ => throw new ArgumentOutOfRangeException(nameof(state), state, "Unsupported outbox state.")
+};
 
 static string Require(string? value, string key) =>
     string.IsNullOrWhiteSpace(value)
