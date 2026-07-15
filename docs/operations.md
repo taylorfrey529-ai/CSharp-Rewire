@@ -52,6 +52,20 @@ curl -X POST \
 
 While ingress is paused, authenticated `POST /v1/events` requests return HTTP 503 and are not written to the outbox. Existing pending and leased records continue through the normal delivery path. Both control operations are idempotent and process-local; a service restart returns ingress to the default resumed state.
 
+## Delivery drain
+
+Use the authenticated drain endpoint to pause new ingress and wait for pending and leased delivery work to reach zero:
+
+```bash
+curl -X POST \
+  -H "X-Rewire-Api-Key: ${REWIRE_API_KEY}" \
+  "http://localhost:8080/v1/operations/outbox/drain?timeoutSeconds=30"
+```
+
+`timeoutSeconds` defaults to 30 and must be between 1 and 300. The operation pauses ingress before checking the queue, polls the sanitized outbox status, and returns HTTP 200 when both pending and leased counts reach zero. If work remains when the timeout expires, it returns HTTP 202 with the latest counts so the operator can continue observing or retry the drain.
+
+A successful or timed-out drain leaves ingress paused. Resume intake explicitly with `POST /v1/operations/ingress/resume` after maintenance is complete. Dead-letter records do not block drain completion because they are already isolated from normal delivery.
+
 ## Dead-letter replay
 
 Use the authenticated replay endpoint to move a bounded batch of dead-letter records back to pending delivery:
@@ -87,4 +101,4 @@ Each result contains a SHA-256-derived record identifier, state, attempt count, 
 - `deadLetterCount` is permanently failed work awaiting operator action or retention cleanup.
 - `oldestOutstandingAgeSeconds` is the age of the oldest pending or leased record. A steadily increasing value indicates that the worker is not keeping pace or delivery is blocked.
 
-Ingress pause and resume affect event intake only. Dead-letter replay affects only records already isolated from normal delivery. The record query is read-only and sanitized. Delivery pause and drain remain separate milestones.
+Ingress pause and resume affect event intake only. Drain combines ingress pause with bounded waiting for pending and leased records to clear. Dead-letter replay affects only records already isolated from normal delivery. The record query is read-only and sanitized.
