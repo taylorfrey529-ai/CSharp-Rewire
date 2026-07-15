@@ -52,6 +52,20 @@ curl -X POST \
 
 While ingress is paused, authenticated `POST /v1/events` requests return HTTP 503 and are not written to the outbox. Existing pending and leased records continue through the normal delivery path. Both control operations are idempotent and process-local; a service restart returns ingress to the default resumed state.
 
+## Dead-letter replay
+
+Use the authenticated replay endpoint to move a bounded batch of dead-letter records back to pending delivery:
+
+```bash
+curl -X POST \
+  -H "X-Rewire-Api-Key: ${REWIRE_API_KEY}" \
+  "http://localhost:8080/v1/operations/outbox/dead-letters/replay?maxCount=100"
+```
+
+`maxCount` defaults to 100 and must be between 1 and 1000. Replayed records are selected deterministically from the oldest dead-letter updates first. Their lease metadata, failure reason, and delivery timestamp are cleared, their attempt counter is reset, and they become immediately available to the normal at-least-once delivery worker.
+
+The response reports only the number of records replayed and the availability timestamp. It does not expose event payloads, player identifiers, failure reasons, or credentials. Repeating the operation is safe for records that remain in the dead-letter state; already replayed records are not selected again unless normal delivery returns them to dead-letter later.
+
 ## Interpretation
 
 - `ingressPaused` shows whether new event intake is currently blocked.
@@ -61,4 +75,4 @@ While ingress is paused, authenticated `POST /v1/events` requests return HTTP 50
 - `deadLetterCount` is permanently failed work awaiting operator action or retention cleanup.
 - `oldestOutstandingAgeSeconds` is the age of the oldest pending or leased record. A steadily increasing value indicates that the worker is not keeping pace or delivery is blocked.
 
-The current controls affect event intake only. Delivery pause, drain, dead-letter replay, and record-level inspection remain separate milestones.
+Ingress pause and resume affect event intake only. Dead-letter replay affects only records already isolated from normal delivery. Delivery pause, drain, and record-level inspection remain separate milestones.

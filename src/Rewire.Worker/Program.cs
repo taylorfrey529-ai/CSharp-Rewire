@@ -61,6 +61,8 @@ builder.Services.AddSingleton<IEventOutbox>(
     _ => new SqliteEventOutbox(workerOptions.SqliteConnectionString));
 builder.Services.AddSingleton<IOutboxRetention>(
     _ => new SqliteOutboxRetention(workerOptions.SqliteConnectionString));
+builder.Services.AddSingleton<IOutboxReplay>(
+    _ => new SqliteOutboxReplay(workerOptions.SqliteConnectionString));
 builder.Services.AddSingleton<IEventDeliveryTransport, FirestoreEventDeliveryTransport>();
 builder.Services.AddSingleton<EventIngressService>();
 builder.Services.AddSingleton(
@@ -115,6 +117,34 @@ app.MapGet(
             status.OldestOutstandingAt,
             oldestOutstandingAgeSeconds
         });
+    });
+app.MapPost(
+    "/v1/operations/outbox/dead-letters/replay",
+    async (
+        HttpRequest httpRequest,
+        int? maxCount,
+        ApiKeyAuthenticator authenticator,
+        IOutboxReplay replay,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken) =>
+    {
+        if (!IsAuthorized(httpRequest, authenticator))
+        {
+            return Results.Unauthorized();
+        }
+
+        var requestedCount = maxCount ?? 100;
+        if (requestedCount is < 1 or > 1000)
+        {
+            return Results.BadRequest(new { error = "maxCount must be between 1 and 1000." });
+        }
+
+        var availableAt = timeProvider.GetUtcNow();
+        var replayedCount = await replay.ReplayDeadLettersAsync(
+            requestedCount,
+            availableAt,
+            cancellationToken);
+        return Results.Ok(new { replayedCount, availableAt });
     });
 app.MapPost(
     "/v1/operations/ingress/pause",
