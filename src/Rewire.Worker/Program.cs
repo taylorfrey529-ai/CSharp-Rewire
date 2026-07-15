@@ -48,6 +48,7 @@ builder.Services.AddSingleton(firestoreOptions);
 builder.Services.AddSingleton(deliveryOptions);
 builder.Services.AddSingleton(workerOptions);
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IngressControl>();
 builder.Services.AddSingleton(new ApiKeyAuthenticator(ingressApiKey));
 builder.Services.AddSingleton(
     _ => new FirestoreDbBuilder
@@ -88,6 +89,7 @@ app.MapGet(
         HttpRequest httpRequest,
         ApiKeyAuthenticator authenticator,
         IEventOutbox outbox,
+        IngressControl ingressControl,
         TimeProvider timeProvider,
         CancellationToken cancellationToken) =>
     {
@@ -105,6 +107,7 @@ app.MapGet(
         return Results.Ok(new
         {
             observedAt = now,
+            ingressPaused = ingressControl.IsPaused,
             status.PendingCount,
             status.LeasedCount,
             status.DeliveredCount,
@@ -114,17 +117,47 @@ app.MapGet(
         });
     });
 app.MapPost(
+    "/v1/operations/ingress/pause",
+    (HttpRequest httpRequest, ApiKeyAuthenticator authenticator, IngressControl ingressControl) =>
+    {
+        if (!IsAuthorized(httpRequest, authenticator))
+        {
+            return Results.Unauthorized();
+        }
+
+        ingressControl.Pause();
+        return Results.Ok(new { ingressPaused = true });
+    });
+app.MapPost(
+    "/v1/operations/ingress/resume",
+    (HttpRequest httpRequest, ApiKeyAuthenticator authenticator, IngressControl ingressControl) =>
+    {
+        if (!IsAuthorized(httpRequest, authenticator))
+        {
+            return Results.Unauthorized();
+        }
+
+        ingressControl.Resume();
+        return Results.Ok(new { ingressPaused = false });
+    });
+app.MapPost(
     "/v1/events",
     async (
         HttpRequest httpRequest,
         EventIngressRequest request,
         ApiKeyAuthenticator authenticator,
+        IngressControl ingressControl,
         EventIngressService ingressService,
         CancellationToken cancellationToken) =>
     {
         if (!IsAuthorized(httpRequest, authenticator))
         {
             return Results.Unauthorized();
+        }
+
+        if (ingressControl.IsPaused)
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
 
         try
