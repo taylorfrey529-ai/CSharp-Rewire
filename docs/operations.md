@@ -50,7 +50,7 @@ curl -X POST \
   http://localhost:8080/v1/operations/ingress/resume
 ```
 
-While ingress is paused, authenticated `POST /v1/events` requests return HTTP 503 and are not written to the outbox. Existing pending and leased records continue through the normal delivery path. Both control operations are idempotent and process-local; a service restart returns ingress to the default resumed state.
+While ingress is paused, authenticated `POST /v1/events` requests return HTTP 503 and are not written to the outbox. Existing pending and leased records continue through the normal delivery path. Both control operations are idempotent and process-local; a service restart returns ingress to the default resumed state. Resume returns HTTP 409 while a delivery drain is active so intake cannot reopen before the drain finishes.
 
 ## Delivery drain
 
@@ -62,9 +62,11 @@ curl -X POST \
   "http://localhost:8080/v1/operations/outbox/drain?timeoutSeconds=30"
 ```
 
-`timeoutSeconds` defaults to 30 and must be between 1 and 300. The operation pauses ingress before checking the queue, polls the sanitized outbox status, and returns HTTP 200 when both pending and leased counts reach zero. If work remains when the timeout expires, it returns HTTP 202 with the latest counts so the operator can continue observing or retry the drain.
+`timeoutSeconds` defaults to 30 and must be between 1 and 300. The operation atomically blocks new ingress admissions, waits for requests admitted before the pause to finish writing, and only then polls the sanitized outbox status. Concurrent drain requests are serialized. The endpoint returns HTTP 200 when both pending and leased counts reach zero. If work remains when the timeout expires, it returns HTTP 202 with the latest counts so the operator can continue observing or retry the drain.
 
-A successful or timed-out drain leaves ingress paused. Resume intake explicitly with `POST /v1/operations/ingress/resume` after maintenance is complete. Dead-letter records do not block drain completion because they are already isolated from normal delivery.
+A successful, timed-out, cancelled, or failed drain leaves ingress paused. Resume intake explicitly with `POST /v1/operations/ingress/resume` after confirming maintenance state. Resume returns HTTP 409 while a drain is still active. Dead-letter records do not block drain completion because they are already isolated from normal delivery. Drain never force-transitions pending or leased records; a persistent leased count requires separate operator investigation and recovery.
+
+Drain coordination is process-local. In a multi-instance deployment, each ingress-serving instance must be drained or removed from routing through the deployment orchestrator before maintenance begins.
 
 ## Dead-letter replay
 
