@@ -2,10 +2,11 @@ namespace Rewire.Application;
 
 public enum OutboxRecordState
 {
-    Pending = 0,
-    Leased = 1,
-    Delivered = 2,
-    DeadLetter = 3
+    None = 0,
+    Pending = 1,
+    Leased = 2,
+    Delivered = 3,
+    DeadLetter = 4
 }
 
 public sealed record OutboxRecordSummary(
