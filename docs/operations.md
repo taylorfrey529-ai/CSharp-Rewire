@@ -66,6 +66,18 @@ curl -X POST \
 
 The response reports only the number of records replayed and the availability timestamp. It does not expose event payloads, player identifiers, failure reasons, or credentials. Repeating the operation is safe for records that remain in the dead-letter state; already replayed records are not selected again unless normal delivery returns them to dead-letter later.
 
+## Sanitized record query
+
+`GET /v1/operations/outbox/records` returns up to 50 recent outbox records as operational metadata. `maxCount` may be set from 1 through 100. The optional `state` filter accepts `pending`, `leased`, `delivered`, or `dead-letter`.
+
+```bash
+curl \
+  -H "X-Rewire-Api-Key: ${REWIRE_API_KEY}" \
+  "http://localhost:8080/v1/operations/outbox/records?state=dead-letter&maxCount=50"
+```
+
+Each result contains a SHA-256-derived record identifier, state, attempt count, availability and lease timing, delivery timing when applicable, and creation and update timestamps. The endpoint never returns the source event ID, payload, player GUID, player name, lease owner, failure reason, API key, or credentials. The derived record identifier is intended only for correlating repeated operator queries; it cannot be submitted to mutate a record.
+
 ## Interpretation
 
 - `ingressPaused` shows whether new event intake is currently blocked.
@@ -75,4 +87,4 @@ The response reports only the number of records replayed and the availability ti
 - `deadLetterCount` is permanently failed work awaiting operator action or retention cleanup.
 - `oldestOutstandingAgeSeconds` is the age of the oldest pending or leased record. A steadily increasing value indicates that the worker is not keeping pace or delivery is blocked.
 
-Ingress pause and resume affect event intake only. Dead-letter replay affects only records already isolated from normal delivery. Delivery pause, drain, and record-level inspection remain separate milestones.
+Ingress pause and resume affect event intake only. Dead-letter replay affects only records already isolated from normal delivery. The record query is read-only and sanitized. Delivery pause and drain remain separate milestones.
