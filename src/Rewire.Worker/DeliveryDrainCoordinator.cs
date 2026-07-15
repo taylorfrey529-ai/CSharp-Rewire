@@ -40,8 +40,7 @@ public sealed class DeliveryDrainCoordinator
             throw new ArgumentOutOfRangeException(nameof(pollInterval), pollInterval, "Poll interval must be positive.");
         }
 
-        _ingressControl.Pause();
-
+        using var drainOperation = await _ingressControl.BeginDrainAsync(cancellationToken);
         var startedAt = _timeProvider.GetUtcNow();
         var deadline = startedAt + timeout;
 
