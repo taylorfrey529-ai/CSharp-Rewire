@@ -8,6 +8,11 @@ namespace Rewire.Infrastructure.Sqlite;
 
 public sealed class SqliteOutboxRecordQuery : IOutboxRecordQuery
 {
+    private const int PendingState = 0;
+    private const int LeasedState = 1;
+    private const int DeliveredState = 2;
+    private const int DeadLetterState = 3;
+
     private readonly string _connectionString;
 
     public SqliteOutboxRecordQuery(string connectionString)
@@ -45,7 +50,7 @@ public sealed class SqliteOutboxRecordQuery : IOutboxRecordQuery
         command.Parameters.AddWithValue("$maxCount", maxCount);
         if (state is not null)
         {
-            command.Parameters.AddWithValue("$state", (int)state.Value);
+            command.Parameters.AddWithValue("$state", ToDatabaseState(state.Value));
         }
 
         var records = new List<OutboxRecordSummary>(maxCount);
@@ -54,7 +59,7 @@ public sealed class SqliteOutboxRecordQuery : IOutboxRecordQuery
         {
             records.Add(new OutboxRecordSummary(
                 HashRecordId(reader.GetString(0)),
-                (OutboxRecordState)reader.GetInt32(1),
+                FromDatabaseState(reader.GetInt32(1)),
                 reader.GetInt32(2),
                 Parse(reader.GetString(3)),
                 ParseNullable(reader, 4),
@@ -65,6 +70,24 @@ public sealed class SqliteOutboxRecordQuery : IOutboxRecordQuery
 
         return records;
     }
+
+    private static int ToDatabaseState(OutboxRecordState state) => state switch
+    {
+        OutboxRecordState.Pending => PendingState,
+        OutboxRecordState.Leased => LeasedState,
+        OutboxRecordState.Delivered => DeliveredState,
+        OutboxRecordState.DeadLetter => DeadLetterState,
+        _ => throw new ArgumentOutOfRangeException(nameof(state), state, "Unsupported outbox state.")
+    };
+
+    private static OutboxRecordState FromDatabaseState(int state) => state switch
+    {
+        PendingState => OutboxRecordState.Pending,
+        LeasedState => OutboxRecordState.Leased,
+        DeliveredState => OutboxRecordState.Delivered,
+        DeadLetterState => OutboxRecordState.DeadLetter,
+        _ => throw new InvalidOperationException($"Unsupported outbox state value '{state}'.")
+    };
 
     private static string HashRecordId(string eventId) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(eventId)));
