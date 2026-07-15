@@ -154,6 +154,33 @@ public sealed class DeliveryDrainHttpIntegrationTests : IClassFixture<DeliveryDr
     }
 
     [Fact]
+    public async Task DrainTimeoutIncludesWaitingForAdmittedIngress()
+    {
+        _factory.Outbox.Reset();
+        var ingressControl = _factory.Services.GetRequiredService<IngressControl>();
+        Assert.True(ingressControl.Resume());
+        var admission = ingressControl.TryAcquireIngress()
+            ?? throw new InvalidOperationException("Expected ingress admission to succeed.");
+        var coordinator = _factory.Services.GetRequiredService<DeliveryDrainCoordinator>();
+
+        try
+        {
+            var result = await coordinator.DrainAsync(
+                TimeSpan.FromMilliseconds(50),
+                TimeSpan.FromMilliseconds(10));
+
+            Assert.False(result.Drained);
+            Assert.True(ingressControl.IsPaused);
+            Assert.False(ingressControl.IsDrainActive);
+        }
+        finally
+        {
+            admission.Dispose();
+            Assert.True(ingressControl.Resume());
+        }
+    }
+
+    [Fact]
     public async Task DrainCompletesAfterSqliteRecordIsDelivered()
     {
         var databasePath = Path.Combine(Path.GetTempPath(), $"rewire-{Guid.NewGuid():N}.db");
