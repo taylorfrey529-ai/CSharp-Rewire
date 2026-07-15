@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -124,14 +125,17 @@ public sealed class OutboxRecordQueryHttpIntegrationTests : IClassFixture<Outbox
                     new string('a', 64),
                     OutboxRecordState.DeadLetter,
                     3,
-                    DateTimeOffset.Parse("2026-07-15T00:00:00+00:00"),
+                    ParseTimestamp("2026-07-15T00:00:00+00:00"),
                     null,
                     null,
-                    DateTimeOffset.Parse("2026-07-14T23:00:00+00:00"),
-                    DateTimeOffset.Parse("2026-07-15T00:00:00+00:00"))
+                    ParseTimestamp("2026-07-14T23:00:00+00:00"),
+                    ParseTimestamp("2026-07-15T00:00:00+00:00"))
             ];
             return ValueTask.FromResult(records);
         }
+
+        private static DateTimeOffset ParseTimestamp(string value) =>
+            DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
     }
 
     public sealed class EmptyOutbox : IEventOutbox
