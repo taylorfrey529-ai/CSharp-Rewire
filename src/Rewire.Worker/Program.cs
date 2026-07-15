@@ -173,6 +173,7 @@ app.MapPost(
         int? timeoutSeconds,
         ApiKeyAuthenticator authenticator,
         DeliveryDrainCoordinator coordinator,
+        IngressControl ingressControl,
         CancellationToken cancellationToken) =>
     {
         if (!IsAuthorized(httpRequest, authenticator))
@@ -193,7 +194,7 @@ app.MapPost(
         var response = new
         {
             result.Drained,
-            ingressPaused = true,
+            ingressPaused = ingressControl.IsPaused,
             result.PendingCount,
             result.LeasedCount,
             result.ObservedAt,
@@ -256,7 +257,15 @@ app.MapPost(
             return Results.Unauthorized();
         }
 
-        ingressControl.Resume();
+        if (!ingressControl.Resume())
+        {
+            return Results.Conflict(new
+            {
+                error = "Ingress cannot be resumed while a delivery drain is active.",
+                ingressPaused = true
+            });
+        }
+
         return Results.Ok(new { ingressPaused = false });
     });
 app.MapPost(
@@ -274,7 +283,8 @@ app.MapPost(
             return Results.Unauthorized();
         }
 
-        if (ingressControl.IsPaused)
+        using var ingressAdmission = ingressControl.TryAcquireIngress();
+        if (ingressAdmission is null)
         {
             return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
