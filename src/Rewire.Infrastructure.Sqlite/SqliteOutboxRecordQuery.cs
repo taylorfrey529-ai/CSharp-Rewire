@@ -67,7 +67,7 @@ public sealed class SqliteOutboxRecordQuery : IOutboxRecordQuery
     }
 
     private static string HashRecordId(string eventId) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(eventId))).ToLowerInvariant();
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(eventId)));
 
     private static DateTimeOffset? ParseNullable(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : Parse(reader.GetString(ordinal));
