@@ -49,6 +49,7 @@ builder.Services.AddSingleton(deliveryOptions);
 builder.Services.AddSingleton(workerOptions);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IngressControl>();
+builder.Services.AddSingleton<DeliveryDrainCoordinator>();
 builder.Services.AddSingleton(new ApiKeyAuthenticator(ingressApiKey));
 builder.Services.AddSingleton(
     _ => new FirestoreDbBuilder
@@ -164,6 +165,47 @@ app.MapGet(
                 record.UpdatedAt
             })
         });
+    });
+app.MapPost(
+    "/v1/operations/outbox/drain",
+    async (
+        HttpRequest httpRequest,
+        int? timeoutSeconds,
+        ApiKeyAuthenticator authenticator,
+        DeliveryDrainCoordinator coordinator,
+        CancellationToken cancellationToken) =>
+    {
+        if (!IsAuthorized(httpRequest, authenticator))
+        {
+            return Results.Unauthorized();
+        }
+
+        var requestedTimeoutSeconds = timeoutSeconds ?? 30;
+        if (requestedTimeoutSeconds is < 1 or > 300)
+        {
+            return Results.BadRequest(new { error = "timeoutSeconds must be between 1 and 300." });
+        }
+
+        var result = await coordinator.DrainAsync(
+            TimeSpan.FromSeconds(requestedTimeoutSeconds),
+            TimeSpan.FromMilliseconds(250),
+            cancellationToken);
+        var response = new
+        {
+            result.Drained,
+            ingressPaused = true,
+            result.PendingCount,
+            result.LeasedCount,
+            result.ObservedAt,
+            elapsedSeconds = Math.Max(0, (long)result.Elapsed.TotalSeconds)
+        };
+
+        if (result.Drained)
+        {
+            return Results.Ok(response);
+        }
+
+        return Results.Accepted(value: response);
     });
 app.MapPost(
     "/v1/operations/outbox/dead-letters/replay",
