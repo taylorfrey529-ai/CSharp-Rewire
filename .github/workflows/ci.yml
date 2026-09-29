@@ -29,6 +29,7 @@ jobs:
         run: dotnet test CSharp-Rewire.slnx --configuration Release --no-build --filter "Category!=FirestoreEmulator" --logger "trx;LogFileName=test-results.trx"
       - name: Upload unit test results
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: linux-unit-test-results
@@ -64,6 +65,7 @@ jobs:
         run: dotnet test CSharp-Rewire.slnx --configuration Release --no-build --filter "Category!=FirestoreEmulator" --logger "trx;LogFileName=test-results.trx"
       - name: Upload unit test results
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: windows-unit-test-results
