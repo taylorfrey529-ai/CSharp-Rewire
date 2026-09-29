@@ -70,10 +70,9 @@ public sealed class SqliteCubaseControlOutbox : ICubaseControlOutbox
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxCount);
         ArgumentException.ThrowIfNullOrWhiteSpace(leaseOwner);
 
-        if (leaseDuration <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(leaseDuration));
-        }
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(
+            leaseDuration,
+            TimeSpan.Zero);
 
         await using var connection = await OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
