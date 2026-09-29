@@ -61,6 +61,8 @@ builder.Services.AddSingleton<IEventOutbox>(
     _ => new SqliteEventOutbox(workerOptions.SqliteConnectionString));
 builder.Services.AddSingleton<ICubaseControlOutbox>(
     _ => new SqliteCubaseControlOutbox(workerOptions.SqliteConnectionString));
+builder.Services.AddSingleton<IGameActionOutbox>(
+    _ => new SqliteGameActionOutbox(workerOptions.SqliteConnectionString));
 builder.Services.AddSingleton<IOutboxRetention>(
     _ => new SqliteOutboxRetention(workerOptions.SqliteConnectionString));
 builder.Services.AddSingleton<IOutboxReplay>(
@@ -70,6 +72,14 @@ builder.Services.AddSingleton<IOutboxRecordQuery>(
 builder.Services.AddSingleton<IEventDeliveryTransport, FirestoreEventDeliveryTransport>();
 builder.Services.AddSingleton<EventIngressService>();
 builder.Services.AddSingleton<CubaseControlIngressService>();
+builder.Services.AddSingleton<WowMidiGameActionProfile>();
+builder.Services.AddSingleton(
+    serviceProvider => new CubaseControlRoutingProcessor(
+        serviceProvider.GetRequiredService<ICubaseControlOutbox>(),
+        serviceProvider.GetRequiredService<IGameActionOutbox>(),
+        serviceProvider.GetRequiredService<WowMidiGameActionProfile>(),
+        deliveryOptions,
+        workerOptions.LeaseOwner + "-cubase"));
 builder.Services.AddSingleton(
     serviceProvider => new EventDeliveryProcessor(
         serviceProvider.GetRequiredService<IEventOutbox>(),
@@ -77,6 +87,7 @@ builder.Services.AddSingleton(
         deliveryOptions,
         workerOptions.LeaseOwner));
 builder.Services.AddHostedService<DeliveryWorker>();
+builder.Services.AddHostedService<CubaseControlRoutingWorker>();
 builder.Services.AddHostedService<OutboxStatusReporter>();
 builder.Services.AddHostedService<OutboxRetentionWorker>();
 
