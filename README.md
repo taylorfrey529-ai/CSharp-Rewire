@@ -20,4 +20,4 @@ docker build -t csharp-rewire:local .
 
 The runtime image listens on port `8080`, runs as a non-root user, and expects durable SQLite storage at `/var/lib/rewire`.
 
-See [`docs/deployment.md`](docs/deployment.md) for required configuration, Firestore credentials, persistent storage, health endpoints, upgrades, and rollback guidance. See [`docs/native-bridge.md`](docs/native-bridge.md) for the TrinityCore HTTP boundary.
+See [`docs/deployment.md`](docs/deployment.md) for required configuration, Firestore credentials, persistent storage, health endpoints, upgrades, and rollback guidance. See [`docs/native-bridge.md`](docs/native-bridge.md) for the TrinityCore HTTP boundary. See [`docs/cubase-bridge.md`](docs/cubase-bridge.md) for the Cubase MIDI control ingress boundary.

@@ -59,6 +59,8 @@ builder.Services.AddSingleton(
     }.Build());
 builder.Services.AddSingleton<IEventOutbox>(
     _ => new SqliteEventOutbox(workerOptions.SqliteConnectionString));
+builder.Services.AddSingleton<ICubaseControlOutbox>(
+    _ => new SqliteCubaseControlOutbox(workerOptions.SqliteConnectionString));
 builder.Services.AddSingleton<IOutboxRetention>(
     _ => new SqliteOutboxRetention(workerOptions.SqliteConnectionString));
 builder.Services.AddSingleton<IOutboxReplay>(
@@ -67,6 +69,7 @@ builder.Services.AddSingleton<IOutboxRecordQuery>(
     _ => new SqliteOutboxRecordQuery(workerOptions.SqliteConnectionString));
 builder.Services.AddSingleton<IEventDeliveryTransport, FirestoreEventDeliveryTransport>();
 builder.Services.AddSingleton<EventIngressService>();
+builder.Services.AddSingleton<CubaseControlIngressService>();
 builder.Services.AddSingleton(
     serviceProvider => new EventDeliveryProcessor(
         serviceProvider.GetRequiredService<IEventOutbox>(),
@@ -216,6 +219,36 @@ app.MapPost(
 
         ingressControl.Resume();
         return Results.Ok(new { ingressPaused = false });
+    });
+app.MapPost(
+    "/v1/cubase/events",
+    async (
+        HttpRequest httpRequest,
+        CubaseControlIngressRequest request,
+        ApiKeyAuthenticator authenticator,
+        IngressControl ingressControl,
+        CubaseControlIngressService ingressService,
+        CancellationToken cancellationToken) =>
+    {
+        if (!IsAuthorized(httpRequest, authenticator))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (ingressControl.IsPaused)
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        try
+        {
+            var result = await ingressService.IngestAsync(request, cancellationToken);
+            return Results.Accepted(value: result);
+        }
+        catch (ArgumentException exception)
+        {
+            return Results.BadRequest(new { error = exception.Message });
+        }
     });
 app.MapPost(
     "/v1/events",
