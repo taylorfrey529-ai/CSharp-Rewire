@@ -72,12 +72,10 @@ builder.Services.AddSingleton<IOutboxRecordQuery>(
 builder.Services.AddSingleton<IEventDeliveryTransport, FirestoreEventDeliveryTransport>();
 builder.Services.AddSingleton<EventIngressService>();
 builder.Services.AddSingleton<CubaseControlIngressService>();
-builder.Services.AddSingleton<WowMidiGameActionProfile>();
 builder.Services.AddSingleton(
     serviceProvider => new CubaseControlRoutingProcessor(
         serviceProvider.GetRequiredService<ICubaseControlOutbox>(),
         serviceProvider.GetRequiredService<IGameActionOutbox>(),
-        serviceProvider.GetRequiredService<WowMidiGameActionProfile>(),
         deliveryOptions,
         workerOptions.LeaseOwner + "-cubase"));
 builder.Services.AddSingleton(

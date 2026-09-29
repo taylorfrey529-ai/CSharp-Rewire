@@ -4,7 +4,6 @@ public sealed class CubaseControlRoutingProcessor
 {
     private readonly ICubaseControlOutbox _controlOutbox;
     private readonly IGameActionOutbox _actionOutbox;
-    private readonly WowMidiGameActionProfile _profile;
     private readonly DeliveryOptions _options;
     private readonly string _leaseOwner;
     private readonly TimeProvider _timeProvider;
@@ -12,21 +11,18 @@ public sealed class CubaseControlRoutingProcessor
     public CubaseControlRoutingProcessor(
         ICubaseControlOutbox controlOutbox,
         IGameActionOutbox actionOutbox,
-        WowMidiGameActionProfile profile,
         DeliveryOptions options,
         string leaseOwner,
         TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(controlOutbox);
         ArgumentNullException.ThrowIfNull(actionOutbox);
-        ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentException.ThrowIfNullOrWhiteSpace(leaseOwner);
 
         options.Validate();
         _controlOutbox = controlOutbox;
         _actionOutbox = actionOutbox;
-        _profile = profile;
         _options = options;
         _leaseOwner = leaseOwner;
         _timeProvider = timeProvider ?? TimeProvider.System;
@@ -56,7 +52,7 @@ public sealed class CubaseControlRoutingProcessor
     {
         try
         {
-            var action = _profile.Map(message.Payload);
+            var action = WowMidiGameActionProfile.Map(message.Payload);
             if (action is not null)
             {
                 await _actionOutbox.EnqueueAsync(action, cancellationToken);

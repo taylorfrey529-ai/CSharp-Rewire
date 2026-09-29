@@ -6,8 +6,6 @@ namespace Rewire.Application.Tests;
 
 public sealed class WowMidiGameActionProfileTests
 {
-    private readonly WowMidiGameActionProfile _profile = new();
-
     [Theory]
     [InlineData("midi.note_on", 60, 100, WowGameAction.Jump)]
     [InlineData("midi.note_on", 61, 100, WowGameAction.MoveForwardPress)]
@@ -25,7 +23,7 @@ public sealed class WowMidiGameActionProfileTests
     {
         var controlEvent = CreateEvent(eventName, 0, note, value);
 
-        var action = _profile.Map(controlEvent);
+        var action = WowMidiGameActionProfile.Map(controlEvent);
 
         Assert.NotNull(action);
         Assert.Equal(expectedAction, action.ActionName);
@@ -37,7 +35,7 @@ public sealed class WowMidiGameActionProfileTests
     {
         var controlEvent = CreateEvent("midi.note_on", 0, 61, 0);
 
-        var action = _profile.Map(controlEvent);
+        var action = WowMidiGameActionProfile.Map(controlEvent);
 
         Assert.NotNull(action);
         Assert.Equal(WowGameAction.MoveForwardRelease, action.ActionName);
@@ -56,7 +54,7 @@ public sealed class WowMidiGameActionProfileTests
     {
         var controlEvent = CreateEvent(eventName, channel, data1, data2);
 
-        Assert.Null(_profile.Map(controlEvent));
+        Assert.Null(WowMidiGameActionProfile.Map(controlEvent));
     }
 
     private static CubaseControlEvent CreateEvent(

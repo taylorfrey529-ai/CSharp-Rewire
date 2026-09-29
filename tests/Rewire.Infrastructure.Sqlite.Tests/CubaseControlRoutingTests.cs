@@ -25,7 +25,6 @@ public sealed class CubaseControlRoutingTests
             var processor = new CubaseControlRoutingProcessor(
                 controlOutbox,
                 actionOutbox,
-                new WowMidiGameActionProfile(),
                 options,
                 "routing-test");
 

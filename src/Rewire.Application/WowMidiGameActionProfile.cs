@@ -2,7 +2,7 @@ using Rewire.Domain;
 
 namespace Rewire.Application;
 
-public sealed class WowMidiGameActionProfile
+public static class WowMidiGameActionProfile
 {
     private const byte GameplayChannel = 0;
     private const byte JumpNote = 60;
@@ -11,7 +11,7 @@ public sealed class WowMidiGameActionProfile
     private const byte TurnRightNote = 63;
     private const byte ActionSlot1Note = 64;
 
-    public WowGameAction? Map(CubaseControlEvent controlEvent)
+    public static WowGameAction? Map(CubaseControlEvent controlEvent)
     {
         ArgumentNullException.ThrowIfNull(controlEvent);
 
