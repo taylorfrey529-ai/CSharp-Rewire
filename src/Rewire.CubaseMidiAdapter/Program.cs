@@ -226,9 +226,9 @@ internal static class Program
         }
 
         var builder = new UriBuilder(uri);
-        if (!builder.Path.EndsWith("/", StringComparison.Ordinal))
+        if (!builder.Path.EndsWith('/'))
         {
-            builder.Path += "/";
+            builder.Path += '/';
         }
 
         return builder.Uri;
