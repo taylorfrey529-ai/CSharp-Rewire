@@ -62,8 +62,21 @@ dotnet Rewire.CubaseMidiAdapter.dll --list-devices
 
 The MIDI callback only translates and attempts to enqueue into a bounded in-memory channel. HTTP delivery runs on a separate asynchronous consumer. The adapter applies bounded retries to transient HTTP failures and never logs the API key.
 
-## Planned game routing
+## WoW action routing
 
-The next layer will consume pending Cubase-control records and apply an explicit mapping profile. A mapping profile can turn MIDI notes into named game actions such as jump, movement press/release, or an ability trigger.
+Pending Cubase control records are routed through an allow-listed gameplay profile on MIDI channel 1 (zero-based channel 0 in the HTTP contract):
 
-The mapping layer must be versioned independently from `trinitycore.rewire.state.v1`. TrinityCore lifecycle replication remains unchanged.
+- C4 / note 60 Note On -> `wow.jump`
+- C#4 / note 61 Note On -> `wow.move.forward.press`
+- C#4 / note 61 Note Off -> `wow.move.forward.release`
+- D4 / note 62 Note On/Off -> `wow.turn.left.press` / `wow.turn.left.release`
+- D#4 / note 63 Note On/Off -> `wow.turn.right.press` / `wow.turn.right.release`
+- E4 / note 64 Note On -> `wow.action.slot1`
+
+Unmapped notes, Control Change messages, other MIDI channels, and jump/action-slot Note Off messages are consumed without producing a game action. A Note On with velocity zero is treated as Note Off.
+
+Mapped actions use the immutable schema `wow.rewire.action.v1` and are written idempotently to a dedicated durable `wow_game_action_outbox`. The routing worker never accepts an arbitrary command string from MIDI input.
+
+The final actuator that consumes these named actions is intentionally separate. This repository stage does not claim a live World of Warcraft client action until an actuator is connected to a current runtime and visually validated.
+
+The mapping layer remains independent from `trinitycore.rewire.state.v1`; TrinityCore lifecycle replication is unchanged.
