@@ -4,8 +4,8 @@ public static class CubaseControlContractCatalog
 {
     public const string ControlSchemaV1 = "cubase.rewire.control.v1";
 
-    private static readonly IReadOnlySet<string> EventNames =
-        new HashSet<string>(StringComparer.Ordinal)
+    private static readonly HashSet<string> EventNames =
+        new(StringComparer.Ordinal)
         {
             "midi.note_on",
             "midi.note_off",
