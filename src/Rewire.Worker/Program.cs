@@ -49,6 +49,7 @@ builder.Services.AddSingleton(deliveryOptions);
 builder.Services.AddSingleton(workerOptions);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IngressControl>();
+builder.Services.AddSingleton<DeliveryDrainCoordinator>();
 builder.Services.AddSingleton(new ApiKeyAuthenticator(ingressApiKey));
 builder.Services.AddSingleton(
     _ => new FirestoreDbBuilder
@@ -169,6 +170,48 @@ app.MapGet(
         });
     });
 app.MapPost(
+    "/v1/operations/outbox/drain",
+    async (
+        HttpRequest httpRequest,
+        int? timeoutSeconds,
+        ApiKeyAuthenticator authenticator,
+        DeliveryDrainCoordinator coordinator,
+        IngressControl ingressControl,
+        CancellationToken cancellationToken) =>
+    {
+        if (!IsAuthorized(httpRequest, authenticator))
+        {
+            return Results.Unauthorized();
+        }
+
+        var requestedTimeoutSeconds = timeoutSeconds ?? 30;
+        if (requestedTimeoutSeconds is < 1 or > 300)
+        {
+            return Results.BadRequest(new { error = "timeoutSeconds must be between 1 and 300." });
+        }
+
+        var result = await coordinator.DrainAsync(
+            TimeSpan.FromSeconds(requestedTimeoutSeconds),
+            TimeSpan.FromMilliseconds(250),
+            cancellationToken);
+        var response = new
+        {
+            result.Drained,
+            ingressPaused = ingressControl.IsPaused,
+            result.PendingCount,
+            result.LeasedCount,
+            result.ObservedAt,
+            elapsedSeconds = Math.Max(0, (long)result.Elapsed.TotalSeconds)
+        };
+
+        if (result.Drained)
+        {
+            return Results.Ok(response);
+        }
+
+        return Results.Accepted(value: response);
+    });
+app.MapPost(
     "/v1/operations/outbox/dead-letters/replay",
     async (
         HttpRequest httpRequest,
@@ -217,7 +260,15 @@ app.MapPost(
             return Results.Unauthorized();
         }
 
-        ingressControl.Resume();
+        if (!ingressControl.Resume())
+        {
+            return Results.Conflict(new
+            {
+                error = "Ingress cannot be resumed while a delivery drain is active.",
+                ingressPaused = true
+            });
+        }
+
         return Results.Ok(new { ingressPaused = false });
     });
 app.MapPost(
@@ -265,7 +316,8 @@ app.MapPost(
             return Results.Unauthorized();
         }
 
-        if (ingressControl.IsPaused)
+        using var ingressAdmission = ingressControl.TryAcquireIngress();
+        if (ingressAdmission is null)
         {
             return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
